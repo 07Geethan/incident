@@ -444,8 +444,8 @@ def test_vercel_entrypoint_and_tmp_database(monkeypatch, tmp_path):
     assert fetched.status_code == 200
     assert fetched.get_json()["title"] == "Vercel serverless smoke check"
 
-    # Verify api/index.py exports a callable Flask WSGI app
-    import api.index as vercel_entry
+    # Verify main.py exports a callable Flask WSGI app for Vercel zero-config runtime
+    import main as vercel_entry
 
     vercel_entry = importlib.reload(vercel_entry)
     assert callable(vercel_entry.app)

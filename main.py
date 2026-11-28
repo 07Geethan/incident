@@ -1,4 +1,4 @@
-"""Vercel Python serverless runtime entrypoint."""
+"""Vercel Python / WSGI entrypoint for IncidentOps."""
 
 from __future__ import annotations
 

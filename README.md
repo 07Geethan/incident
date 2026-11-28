@@ -13,7 +13,7 @@ Browser ──▶ Flask Routes (HTML & /api JSON) ──▶ Validation & Busines
 ```
 
 - **Presentation (`app/templates/`, `public/static/style.css`, `public/static/app.js`)**: Jinja2 templates with automatic HTML escaping, dark/light SOC themes, and progressive enhancements.
-- **Routing (`app/routes.py`, `app/api.py`, `api/index.py`)**: Server-rendered HTML routes (`GET`/`POST`), optional JSON REST endpoints under `/api/`, and a Vercel serverless WSGI entrypoint (`api/index.py`).
+- **Routing (`app/routes.py`, `app/api.py`, `main.py`)**: Server-rendered HTML routes (`GET`/`POST`), optional JSON REST endpoints under `/api/`, and a zero-config WSGI entrypoint (`main.py`).
 - **Validation & Domain Logic (`app/models.py`)**: Strict server-side input validation, parameterized SQL queries (`?`), filtered queries, and automatic audit logging.
 - **Persistence (`app/db.py`, `app/schema.sql`)**: SQLite database stored on disk (default `instance/incident.db` locally, or `/tmp/incident.db` when running on Vercel; configurable via `DATABASE_PATH`) with foreign-key enforcement (`PRAGMA foreign_keys = ON`).
 
@@ -56,10 +56,9 @@ Open `http://127.0.0.1:5000` (or `PORT=5001` if macOS AirPlay Receiver occupies 
 
 ## Deploying on Vercel (Python Runtime)
 
-The repository is pre-configured for the Vercel Python serverless runtime:
+The repository is pre-configured for Vercel's zero-config Flask Python runtime:
 
-- **`api/index.py`**: Exposes the Flask WSGI `app` instance (`create_app()`).
-- **`vercel.json`**: Rewrites incoming requests to `/api/index`.
+- **`main.py`**: Root WSGI entrypoint exposing the Flask `app` instance (`create_app()`) so Vercel preserves original request paths (`/` , `/cases/...`, `/api/...`) without rewrite overrides.
 - **`public/static/`**: Serves CSS and JS directly through Vercel's static CDN while remaining available to Flask's `/static/` route locally.
 - **`requirements.txt` & `.vercelignore`**: Installs only runtime dependencies (`Flask`) and excludes `.venv`, `tests`, and local SQLite files from the serverless bundle.
 
