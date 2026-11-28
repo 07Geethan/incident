@@ -1,0 +1,332 @@
+{% extends "base.html" %}
+
+{% block title %}{{ case.code }} — {{ case.title }}{% endblock %}
+
+{% block content %}
+  <div class="breadcrumb">
+    <a href="{{ url_for('web.dashboard') }}">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m15 18-6-6 6-6"/>
+      </svg>
+      Back to Dashboard
+    </a>
+  </div>
+
+  <section class="case-header card">
+    <div class="case-header-main">
+      <div class="case-badges">
+        <button
+          type="button"
+          class="copy-code-btn"
+          data-copy-text="{{ case.code }}"
+          title="Copy incident code"
+        >
+          <span data-copy-label>{{ case.code }}</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+        </button>
+
+        <span class="badge badge-severity-{{ case.severity | lower }}">
+          <span class="badge-dot" aria-hidden="true"></span>
+          {{ case.severity }}
+        </span>
+
+        <span class="badge badge-status-{{ case.status | lower }}">
+          <span class="badge-dot" aria-hidden="true"></span>
+          {{ case.status }}
+        </span>
+      </div>
+
+      <h1>{{ case.title }}</h1>
+
+      <div class="case-meta-line">
+        {% if case.assignee %}
+          <span class="analyst-chip">
+            <span class="avatar-circle avatar-tone-{{ case.assignee | avatar_tone }}" aria-hidden="true">
+              {{ case.assignee | initials }}
+            </span>
+            <span>Assigned to <strong>{{ case.assignee }}</strong></span>
+          </span>
+        {% else %}
+          <span class="unassigned-chip">Unassigned</span>
+        {% endif %}
+        <span class="meta-sep" aria-hidden="true">&middot;</span>
+        <span>Created <span class="mono">{{ case.created_at | format_dt }}</span></span>
+        <span class="meta-sep" aria-hidden="true">&middot;</span>
+        <span>Updated <span class="mono">{{ case.updated_at | format_dt }}</span></span>
+      </div>
+    </div>
+
+    <div class="case-header-actions">
+      <a href="{{ url_for('web.edit_case', case_id=case.id) }}" class="btn btn-secondary">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"/>
+          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+        </svg>
+        Edit Case Details
+      </a>
+    </div>
+  </section>
+
+  {% set current_stage_idx = statuses.index(case.status) if case.status in statuses else 0 %}
+  <section class="card lifecycle-card" aria-label="Incident lifecycle progression">
+    <div class="lifecycle-header">
+      <h2>Response Lifecycle</h2>
+      <span class="lifecycle-hint">Click any stage to transition status</span>
+    </div>
+    <div class="lifecycle-stepper">
+      {% for status_name in statuses %}
+        {% set is_current = (case.status == status_name) %}
+        {% set is_done = (loop.index0 < current_stage_idx) %}
+        <form method="post" action="{{ url_for('web.triage_case', case_id=case.id) }}" class="stage-form">
+          <input type="hidden" name="assignee" value="{{ case.assignee }}">
+          <input type="hidden" name="status" value="{{ status_name }}">
+          <button
+            type="submit"
+            class="stage-btn {% if is_current %}is-current{% elif is_done %}is-done{% endif %}"
+            {% if is_current %}aria-current="step"{% endif %}
+          >
+            <span class="stage-index" aria-hidden="true">
+              {% if is_done %}
+                &#10003;
+              {% else %}
+                {{ loop.index }}
+              {% endif %}
+            </span>
+            <span>{{ status_name }}</span>
+          </button>
+        </form>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="detail-grid">
+    <div class="detail-main">
+      <section class="card">
+        <h2>Incident Description</h2>
+        <div class="description-body">{{ case.description }}</div>
+      </section>
+
+      <section class="card" aria-label="Investigation notes and evidence">
+        <div class="section-heading">
+          <h2>Investigation Notes &amp; Evidence</h2>
+          <span class="count-pill">{{ notes | length }}</span>
+        </div>
+
+        {% if notes %}
+          <ul class="notes-list">
+            {% for note in notes %}
+              <li class="note-item note-item-{{ note.note_type | lower }}">
+                <div class="note-meta">
+                  <div class="note-author-group">
+                    <span class="badge badge-note-{{ note.note_type | lower }}">
+                      <span class="badge-dot" aria-hidden="true"></span>
+                      {{ note.note_type }}
+                    </span>
+                    <span class="analyst-chip">
+                      <span class="avatar-circle avatar-tone-{{ note.author | avatar_tone }}" aria-hidden="true">
+                        {{ note.author | initials }}
+                      </span>
+                      <strong>{{ note.author }}</strong>
+                    </span>
+                  </div>
+                  <span class="muted mono">{{ note.created_at | format_dt }}</span>
+                </div>
+                <div class="note-content">{{ note.content }}</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="muted empty-inline">
+            No investigation notes or evidence added yet. Document initial indicators or containment actions below.
+          </p>
+        {% endif %}
+
+        <hr class="divider">
+
+        <h3>Add Note / Evidence</h3>
+        {% if note_errors %}
+          <div class="alert alert-error" role="alert">
+            Please fix the note errors below before submitting.
+          </div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('web.create_case_note', case_id=case.id) }}" novalidate>
+          <div class="form-row form-row-two">
+            <div class="form-group {% if note_errors.note_type %}has-error{% endif %}">
+              <span class="field-label">Entry Type</span>
+              <div class="segmented-radios" role="radiogroup" aria-label="Note entry type">
+                {% for type_name in note_types %}
+                  <div class="segmented-radio">
+                    <input
+                      type="radio"
+                      id="note-type-{{ type_name | lower }}"
+                      name="note_type"
+                      value="{{ type_name }}"
+                      {% if note_form.note_type == type_name %}checked{% endif %}
+                    >
+                    <label for="note-type-{{ type_name | lower }}">{{ type_name }}</label>
+                  </div>
+                {% endfor %}
+              </div>
+              {% if note_errors.note_type %}
+                <p class="field-error">{{ note_errors.note_type }}</p>
+              {% endif %}
+            </div>
+
+            <div class="form-group {% if note_errors.author %}has-error{% endif %}">
+              <label for="author">Author</label>
+              <input
+                id="author"
+                name="author"
+                type="text"
+                maxlength="120"
+                value="{{ note_form.author }}"
+                placeholder="{{ case.assignee if case.assignee else 'SOC Analyst' }}"
+              >
+              {% if note_errors.author %}
+                <p class="field-error">{{ note_errors.author }}</p>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="form-group {% if note_errors.content %}has-error{% endif %}">
+            <div class="label-row">
+              <label for="content">Findings / Evidence Details <span class="required">*</span></label>
+              <span class="char-counter" data-char-count-for="content">0 / 5000</span>
+            </div>
+            <textarea
+              id="content"
+              name="content"
+              rows="4"
+              maxlength="5000"
+              required
+              placeholder="Document IOCs, log extracts, containment actions, or remediation verification..."
+            >{{ note_form.content }}</textarea>
+            {% if note_errors.content %}
+              <p class="field-error">{{ note_errors.content }}</p>
+            {% endif %}
+          </div>
+
+          <button type="submit" class="btn btn-primary">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14"/>
+              <path d="M5 12h14"/>
+            </svg>
+            Add Entry
+          </button>
+        </form>
+      </section>
+    </div>
+
+    <aside class="detail-sidebar">
+      <section class="card" aria-label="Quick triage and assignment">
+        <h2>Triage &amp; Assignment</h2>
+        {% if triage_errors %}
+          <div class="alert alert-error" role="alert">
+            Unable to update triage state.
+          </div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('web.triage_case', case_id=case.id) }}" novalidate>
+          <div class="form-group {% if triage_errors.assignee %}has-error{% endif %}">
+            <label for="triage-assignee">Assigned Analyst</label>
+            <input
+              id="triage-assignee"
+              name="assignee"
+              type="text"
+              maxlength="120"
+              value="{{ triage_form.assignee }}"
+              placeholder="Unassigned"
+            >
+            {% if triage_errors.assignee %}
+              <p class="field-error">{{ triage_errors.assignee }}</p>
+            {% endif %}
+          </div>
+
+          <div class="form-group {% if triage_errors.status %}has-error{% endif %}">
+            <label for="triage-status">Lifecycle Status</label>
+            <select id="triage-status" name="status">
+              {% for status_name in statuses %}
+                <option value="{{ status_name }}" {% if triage_form.status == status_name %}selected{% endif %}>
+                  {{ status_name }}
+                </option>
+              {% endfor %}
+            </select>
+            {% if triage_errors.status %}
+              <p class="field-error">{{ triage_errors.status }}</p>
+            {% endif %}
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">Update Assignment &amp; Status</button>
+        </form>
+      </section>
+
+      <section class="card" aria-label="Case metadata">
+        <h2>Case Metadata</h2>
+        <dl class="meta-list">
+          <div>
+            <dt>Case ID</dt>
+            <dd class="mono">{{ case.code }}</dd>
+          </div>
+          <div>
+            <dt>Severity</dt>
+            <dd>
+              <span class="badge badge-severity-{{ case.severity | lower }}">
+                <span class="badge-dot" aria-hidden="true"></span>
+                {{ case.severity }}
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt>Status</dt>
+            <dd>
+              <span class="badge badge-status-{{ case.status | lower }}">
+                <span class="badge-dot" aria-hidden="true"></span>
+                {{ case.status }}
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt>Assignee</dt>
+            <dd>{{ case.assignee if case.assignee else "Unassigned" }}</dd>
+          </div>
+          <div>
+            <dt>Created</dt>
+            <dd class="mono">{{ case.created_at | format_dt }}</dd>
+          </div>
+          <div>
+            <dt>Last Updated</dt>
+            <dd class="mono">{{ case.updated_at | format_dt }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="card" aria-label="Case activity history">
+        <div class="section-heading">
+          <h2>Activity History</h2>
+          <span class="count-pill">{{ activity | length }}</span>
+        </div>
+        {% if activity %}
+          <ul class="activity-list">
+            {% for event in activity %}
+              <li class="activity-item activity-event-{{ event.event_type }}">
+                <span class="activity-dot" aria-hidden="true"></span>
+                <div class="activity-details">{{ event.details }}</div>
+                <div class="activity-meta">
+                  <span>{{ event.actor }}</span>
+                  &middot;
+                  <span class="mono">{{ event.created_at | format_dt }}</span>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="muted empty-inline">No activity events recorded.</p>
+        {% endif %}
+      </section>
+    </aside>
+  </div>
+{% endblock %}

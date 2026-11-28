@@ -1,0 +1,377 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+  {% set urgent_total = counts.by_severity['Critical'] + counts.by_severity['High'] %}
+
+  <section class="page-header">
+    <div>
+      <span class="eyebrow">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        Security Operations Console
+      </span>
+      <h1>Incident Response Dashboard</h1>
+      <p class="subtitle">
+        Track security incidents from initial triage through containment, resolution, and closure.
+      </p>
+    </div>
+    <a href="{{ url_for('web.new_case') }}" class="btn btn-primary">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 5v14"/>
+        <path d="M5 12h14"/>
+      </svg>
+      Create Incident Case
+    </a>
+  </section>
+
+  <section class="kpi-strip" aria-label="Key incident metrics">
+    <a
+      href="{{ url_for('web.dashboard', filter='all') }}"
+      class="kpi-card kpi-card--total {% if active_filter == 'all' and not active_status and not active_severity %}is-selected{% endif %}"
+    >
+      <div class="kpi-top">
+        <span class="kpi-label">Total Cases</span>
+        <span class="kpi-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v18h18"/>
+            <path d="M18 17V9"/>
+            <path d="M13 17V5"/>
+            <path d="M8 17v-3"/>
+          </svg>
+        </span>
+      </div>
+      <div class="kpi-value">{{ counts.total }}</div>
+      <div class="kpi-sub">All tracked incidents</div>
+    </a>
+
+    <a
+      href="{{ url_for('web.dashboard', filter='open') }}"
+      class="kpi-card kpi-card--open {% if active_filter == 'open' and not active_status and not active_severity %}is-selected{% endif %}"
+    >
+      <div class="kpi-top">
+        <span class="kpi-label">Active / Open</span>
+        <span class="kpi-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+        </span>
+      </div>
+      <div class="kpi-value">{{ counts.open_total }}</div>
+      <div class="kpi-sub">Open, Investigating &amp; Resolved</div>
+    </a>
+
+    <a
+      href="{{ url_for('web.dashboard', severity='Critical') }}"
+      class="kpi-card kpi-card--urgent {% if active_severity == 'Critical' %}is-selected{% endif %}"
+    >
+      <div class="kpi-top">
+        <span class="kpi-label">Critical &amp; High</span>
+        <span class="kpi-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+            <path d="M12 9v4"/>
+            <path d="M12 17h.01"/>
+          </svg>
+        </span>
+      </div>
+      <div class="kpi-value">{{ urgent_total }}</div>
+      <div class="kpi-sub">{{ counts.by_severity['Critical'] }} Critical &middot; {{ counts.by_severity['High'] }} High</div>
+    </a>
+
+    <a
+      href="{{ url_for('web.dashboard', filter='closed') }}"
+      class="kpi-card kpi-card--closed {% if active_filter == 'closed' and not active_status and not active_severity %}is-selected{% endif %}"
+    >
+      <div class="kpi-top">
+        <span class="kpi-label">Closed</span>
+        <span class="kpi-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+            <polyline points="22 4 12 14.01 9 11.01"/>
+          </svg>
+        </span>
+      </div>
+      <div class="kpi-value">{{ counts.closed_total }}</div>
+      <div class="kpi-sub">Completed investigations</div>
+    </a>
+  </section>
+
+  <section class="breakdown-grid" aria-label="Case breakdowns by status and severity">
+    <div class="card breakdown-card">
+      <div class="breakdown-header">
+        <h2>By Status</h2>
+        <span class="breakdown-hint">Click to filter</span>
+      </div>
+      <div class="stat-tiles">
+        {% for status_name in statuses %}
+          {% set status_count = counts.by_status[status_name] %}
+          {% set pct = ((status_count * 100) / counts.total) | round(0) | int if counts.total > 0 else 0 %}
+          <a
+            href="{{ url_for('web.dashboard', status=status_name) }}"
+            class="stat-tile {% if active_status == status_name %}is-selected{% endif %}"
+          >
+            <div class="stat-tile-top">
+              <span class="badge badge-status-{{ status_name | lower }}">
+                <span class="badge-dot" aria-hidden="true"></span>
+                {{ status_name }}
+              </span>
+              <strong class="stat-count">{{ status_count }}</strong>
+            </div>
+            <div class="stat-bar-track" aria-hidden="true">
+              <div class="stat-bar-fill fill-status-{{ status_name | lower }}" style="width: {{ pct }}%;"></div>
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card breakdown-card">
+      <div class="breakdown-header">
+        <h2>By Severity</h2>
+        <span class="breakdown-hint">Click to filter</span>
+      </div>
+      <div class="stat-tiles">
+        {% for sev_name in severities %}
+          {% set sev_count = counts.by_severity[sev_name] %}
+          {% set pct = ((sev_count * 100) / counts.total) | round(0) | int if counts.total > 0 else 0 %}
+          <a
+            href="{{ url_for('web.dashboard', severity=sev_name) }}"
+            class="stat-tile {% if active_severity == sev_name %}is-selected{% endif %}"
+          >
+            <div class="stat-tile-top">
+              <span class="badge badge-severity-{{ sev_name | lower }}">
+                <span class="badge-dot" aria-hidden="true"></span>
+                {{ sev_name }}
+              </span>
+              <strong class="stat-count">{{ sev_count }}</strong>
+            </div>
+            <div class="stat-bar-track" aria-hidden="true">
+              <div class="stat-bar-fill fill-severity-{{ sev_name | lower }}" style="width: {{ pct }}%;"></div>
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="card filter-panel" aria-label="Case filters">
+    <div class="filter-top-row">
+      <div class="scope-tabs" role="tablist" aria-label="Open or closed case scope">
+        <a
+          href="{{ url_for('web.dashboard', filter='all', status=active_status or None, severity=active_severity or None, q=search_query or None) }}"
+          class="scope-tab {% if active_filter == 'all' %}is-active{% endif %}"
+        >
+          All Cases <span class="tab-count">{{ counts.total }}</span>
+        </a>
+        <a
+          href="{{ url_for('web.dashboard', filter='open', status=active_status or None, severity=active_severity or None, q=search_query or None) }}"
+          class="scope-tab {% if active_filter == 'open' %}is-active{% endif %}"
+        >
+          Open Cases <span class="tab-count">{{ counts.open_total }}</span>
+        </a>
+        <a
+          href="{{ url_for('web.dashboard', filter='closed', status=active_status or None, severity=active_severity or None, q=search_query or None) }}"
+          class="scope-tab {% if active_filter == 'closed' %}is-active{% endif %}"
+        >
+          Closed Cases <span class="tab-count">{{ counts.closed_total }}</span>
+        </a>
+      </div>
+
+      <span class="queue-count-label">
+        Showing <strong>{{ cases | length }}</strong> of {{ counts.total }} case{{ '' if counts.total == 1 else 's' }}
+      </span>
+    </div>
+
+    <form method="get" action="{{ url_for('web.dashboard') }}" class="filter-form">
+      <input type="hidden" name="filter" value="{{ active_filter }}">
+
+      <div class="filter-field">
+        <label for="filter-status">Status</label>
+        <select id="filter-status" name="status">
+          <option value="">All statuses</option>
+          {% for status_name in statuses %}
+            <option value="{{ status_name }}" {% if active_status == status_name %}selected{% endif %}>
+              {{ status_name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label for="filter-severity">Severity</label>
+        <select id="filter-severity" name="severity">
+          <option value="">All severities</option>
+          {% for sev_name in severities %}
+            <option value="{{ sev_name }}" {% if active_severity == sev_name %}selected{% endif %}>
+              {{ sev_name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="filter-field filter-search">
+        <label for="filter-q">Search Incidents</label>
+        <div class="search-input-wrap">
+          <span class="search-icon" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"/>
+              <path d="m21 21-4.3-4.3"/>
+            </svg>
+          </span>
+          <input
+            id="filter-q"
+            type="search"
+            name="q"
+            value="{{ search_query }}"
+            placeholder="Title, description, or analyst..."
+          >
+          <kbd class="search-kbd" aria-hidden="true">/</kbd>
+        </div>
+      </div>
+
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-secondary">Apply Filters</button>
+        {% if active_filter != 'all' or active_status or active_severity or search_query %}
+          <a href="{{ url_for('web.dashboard') }}" class="btn btn-ghost">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+
+    {% if active_filter != 'all' or active_status or active_severity or search_query %}
+      <div class="active-filters-bar">
+        <span>Active filters:</span>
+        {% if active_filter != 'all' %}
+          <a
+            class="filter-chip"
+            href="{{ url_for('web.dashboard', filter='all', status=active_status or None, severity=active_severity or None, q=search_query or None) }}"
+          >
+            Scope: {{ active_filter | capitalize }} &times;
+          </a>
+        {% endif %}
+        {% if active_status %}
+          <a
+            class="filter-chip"
+            href="{{ url_for('web.dashboard', filter=active_filter, severity=active_severity or None, q=search_query or None) }}"
+          >
+            Status: {{ active_status }} &times;
+          </a>
+        {% endif %}
+        {% if active_severity %}
+          <a
+            class="filter-chip"
+            href="{{ url_for('web.dashboard', filter=active_filter, status=active_status or None, q=search_query or None) }}"
+          >
+            Severity: {{ active_severity }} &times;
+          </a>
+        {% endif %}
+        {% if search_query %}
+          <a
+            class="filter-chip"
+            href="{{ url_for('web.dashboard', filter=active_filter, status=active_status or None, severity=active_severity or None) }}"
+          >
+            Query: "{{ search_query }}" &times;
+          </a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card table-card" aria-label="Incident cases list">
+    {% if cases %}
+      <div class="table-responsive">
+        <table class="cases-table">
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Incident</th>
+              <th scope="col">Severity</th>
+              <th scope="col">Status</th>
+              <th scope="col">Assignee</th>
+              <th scope="col">Notes</th>
+              <th scope="col">Updated</th>
+              <th scope="col" class="col-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for case in cases %}
+              <tr class="row-severity-{{ case.severity | lower }}">
+                <td class="nowrap">
+                  <span class="code-pill">{{ case.code }}</span>
+                </td>
+                <td>
+                  <div class="case-cell-title">
+                    <a href="{{ url_for('web.case_detail', case_id=case.id) }}" class="case-title-link">
+                      {{ case.title }}
+                    </a>
+                    <span class="case-preview">{{ case.description | truncate(95, True, '...') }}</span>
+                  </div>
+                </td>
+                <td class="nowrap">
+                  <span class="badge badge-severity-{{ case.severity | lower }}">
+                    <span class="badge-dot" aria-hidden="true"></span>
+                    {{ case.severity }}
+                  </span>
+                </td>
+                <td class="nowrap">
+                  <span class="badge badge-status-{{ case.status | lower }}">
+                    <span class="badge-dot" aria-hidden="true"></span>
+                    {{ case.status }}
+                  </span>
+                </td>
+                <td class="nowrap">
+                  {% if case.assignee %}
+                    <span class="analyst-chip">
+                      <span class="avatar-circle avatar-tone-{{ case.assignee | avatar_tone }}" aria-hidden="true">
+                        {{ case.assignee | initials }}
+                      </span>
+                      <span>{{ case.assignee }}</span>
+                    </span>
+                  {% else %}
+                    <span class="unassigned-chip">Unassigned</span>
+                  {% endif %}
+                </td>
+                <td class="nowrap">
+                  <span class="notes-count-pill" title="{{ case.note_count }} investigation note(s)">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                      <polyline points="14 2 14 8 20 8"/>
+                    </svg>
+                    {{ case.note_count }}
+                  </span>
+                </td>
+                <td class="muted mono nowrap">{{ case.updated_at | format_dt }}</td>
+                <td class="col-actions nowrap">
+                  <div class="row-actions">
+                    <a href="{{ url_for('web.case_detail', case_id=case.id) }}" class="btn btn-secondary btn-xs">View</a>
+                    <a href="{{ url_for('web.edit_case', case_id=case.id) }}" class="btn btn-ghost btn-xs">Edit</a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <h3>No matching incident cases</h3>
+        {% if counts.total == 0 %}
+          <p>Create your first security incident case to begin triage, evidence collection, and lifecycle tracking.</p>
+          <a href="{{ url_for('web.new_case') }}" class="btn btn-primary">+ Create First Case</a>
+        {% else %}
+          <p>No cases matched the active filters. Reset filters to view all {{ counts.total }} recorded case(s).</p>
+          <a href="{{ url_for('web.dashboard') }}" class="btn btn-secondary">Show All Cases</a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

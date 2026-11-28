@@ -1,0 +1,46 @@
+"""SQLite connection lifecycle and schema initialization helpers."""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+from typing import Optional
+
+from flask import Flask, current_app, g
+
+
+def get_db() -> sqlite3.Connection:
+    """Return the request-scoped SQLite connection, opening it if needed."""
+    if "db" not in g:
+        db_path = current_app.config["DATABASE"]
+        if db_path != ":memory:":
+            db_dir = os.path.dirname(os.path.abspath(db_path))
+            if db_dir:
+                os.makedirs(db_dir, exist_ok=True)
+        conn = sqlite3.connect(db_path, detect_types=sqlite3.PARSE_DECLTYPES)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON;")
+        g.db = conn
+    return g.db
+
+
+def close_db(error: Optional[BaseException] = None) -> None:
+    """Close the request-scoped SQLite connection if open."""
+    del error
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+
+
+def init_db() -> None:
+    """Initialize database tables and indexes idempotently from schema.sql."""
+    db = get_db()
+    with current_app.open_resource("schema.sql") as schema_file:
+        db.executescript(schema_file.read().decode("utf-8"))
+
+
+def init_app(app: Flask) -> None:
+    """Register database teardown hook and ensure schema exists on startup."""
+    app.teardown_appcontext(close_db)
+    with app.app_context():
+        init_db()

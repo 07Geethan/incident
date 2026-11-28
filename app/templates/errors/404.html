@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Case Not Found (404){% endblock %}
+
+{% block content %}
+  <section class="card error-card">
+    <div class="error-icon" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="M12 8v4"/>
+        <path d="M12 16h.01"/>
+      </svg>
+    </div>
+    <span class="error-code">404</span>
+    <h1>Incident Case Not Found</h1>
+    <p class="subtitle">
+      The requested incident record does not exist or the case ID is invalid.
+    </p>
+    <a href="{{ url_for('web.dashboard') }}" class="btn btn-primary">Return to Dashboard</a>
+  </section>
+{% endblock %}

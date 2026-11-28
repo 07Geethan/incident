@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ case.code }}{% endblock %}
+
+{% block content %}
+  <div class="breadcrumb">
+    <a href="{{ url_for('web.case_detail', case_id=case.id) }}">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m15 18-6-6 6-6"/>
+      </svg>
+      Back to {{ case.code }}
+    </a>
+  </div>
+
+  <section class="card form-card">
+    <div class="form-header">
+      <div class="form-header-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20h9"/>
+          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Edit Incident {{ case.code }}</h1>
+        <p class="subtitle">
+          Update incident details, severity classification, assignee, or lifecycle status.
+        </p>
+      </div>
+    </div>
+
+    {% if errors %}
+      <div class="alert alert-error" role="alert">
+        <div>
+          <strong>Unable to save changes.</strong> Please correct the highlighted fields below.
+        </div>
+      </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('web.edit_case', case_id=case.id) }}" novalidate>
+      <div class="form-group {% if errors.title %}has-error{% endif %}">
+        <div class="label-row">
+          <label for="title">Incident Title <span class="required">*</span></label>
+          <span class="char-counter" data-char-count-for="title">0 / 200</span>
+        </div>
+        <input
+          id="title"
+          name="title"
+          type="text"
+          maxlength="200"
+          required
+          value="{{ form_data.title }}"
+        >
+        {% if errors.title %}
+          <p class="field-error">{{ errors.title }}</p>
+        {% endif %}
+      </div>
+
+      {% set sev_hints = {
+        'Critical': 'Active breach / immediate containment',
+        'High': 'Confirmed threat / urgent triage',
+        'Medium': 'Anomalous activity / investigate',
+        'Low': 'Informational / routine review'
+      } %}
+      <div class="form-group {% if errors.severity %}has-error{% endif %}">
+        <span class="field-label">Severity Classification <span class="required">*</span></span>
+        <div class="severity-grid" role="radiogroup" aria-label="Severity">
+          {% for sev_name in severities %}
+            <div class="severity-option">
+              <input
+                type="radio"
+                id="severity-{{ sev_name | lower }}"
+                name="severity"
+                value="{{ sev_name }}"
+                {% if form_data.severity == sev_name %}checked{% endif %}
+              >
+              <label for="severity-{{ sev_name | lower }}" class="severity-card severity-card-{{ sev_name | lower }}">
+                <span class="severity-card-title">
+                  <span class="badge badge-severity-{{ sev_name | lower }}">
+                    <span class="badge-dot" aria-hidden="true"></span>
+                    {{ sev_name }}
+                  </span>
+                </span>
+                <span class="severity-card-hint">{{ sev_hints[sev_name] }}</span>
+              </label>
+            </div>
+          {% endfor %}
+        </div>
+        {% if errors.severity %}
+          <p class="field-error">{{ errors.severity }}</p>
+        {% endif %}
+      </div>
+
+      <div class="form-row form-row-two">
+        <div class="form-group {% if errors.status %}has-error{% endif %}">
+          <label for="status">Status <span class="required">*</span></label>
+          <select id="status" name="status" required>
+            {% for status_name in statuses %}
+              <option value="{{ status_name }}" {% if form_data.status == status_name %}selected{% endif %}>
+                {{ status_name }}
+              </option>
+            {% endfor %}
+          </select>
+          {% if errors.status %}
+            <p class="field-error">{{ errors.status }}</p>
+          {% endif %}
+        </div>
+
+        <div class="form-group {% if errors.assignee %}has-error{% endif %}">
+          <label for="assignee">Assignee</label>
+          <input
+            id="assignee"
+            name="assignee"
+            type="text"
+            maxlength="120"
+            value="{{ form_data.assignee }}"
+            placeholder="Unassigned"
+          >
+          {% if errors.assignee %}
+            <p class="field-error">{{ errors.assignee }}</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="form-group {% if errors.description %}has-error{% endif %}">
+        <div class="label-row">
+          <label for="description">Description <span class="required">*</span></label>
+          <span class="char-counter" data-char-count-for="description">0 / 5000</span>
+        </div>
+        <textarea
+          id="description"
+          name="description"
+          rows="6"
+          maxlength="5000"
+          required
+        >{{ form_data.description }}</textarea>
+        {% if errors.description %}
+          <p class="field-error">{{ errors.description }}</p>
+        {% endif %}
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+        <a href="{{ url_for('web.case_detail', case_id=case.id) }}" class="btn btn-ghost">Cancel</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}
