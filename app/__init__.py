@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from datetime import datetime
 from typing import Any, Mapping, Optional
 
@@ -11,6 +12,8 @@ from flask import Flask, jsonify, render_template, request
 from . import db, models
 from .api import api_bp
 from .routes import web_bp
+
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _format_dt_filter(value: Optional[str]) -> str:
@@ -42,11 +45,24 @@ def _avatar_tone_filter(name: Optional[str]) -> int:
 
 def create_app(test_config: Optional[Mapping[str, Any]] = None) -> Flask:
     """Create and configure the Flask application instance."""
-    app = Flask(__name__, instance_relative_config=True)
+    is_vercel = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+    flask_kwargs: dict[str, Any] = {
+        "static_folder": os.path.join(_PROJECT_ROOT, "public", "static"),
+        "static_url_path": "/static",
+    }
+    if is_vercel:
+        flask_kwargs["instance_path"] = os.path.join(
+            tempfile.gettempdir(), "incidentops_instance"
+        )
+    else:
+        flask_kwargs["instance_relative_config"] = True
 
-    default_db = os.environ.get(
-        "DATABASE_PATH",
-        os.path.join(app.instance_path, "incident.db"),
+    app = Flask(__name__, **flask_kwargs)
+
+    default_db = os.environ.get("DATABASE_PATH") or (
+        os.path.join(tempfile.gettempdir(), "incident.db")
+        if is_vercel
+        else os.path.join(app.instance_path, "incident.db")
     )
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("SECRET_KEY", "local-dev-incident-key"),

@@ -1,0 +1,11 @@
+.venv
+tests
+instance
+.pytest_cache
+__pycache__
+*.py[cod]
+*.db
+*.sqlite
+*.sqlite3
+.git
+.DS_Store

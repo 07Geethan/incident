@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import importlib
+import tempfile
+
 from app import create_app
 
 
@@ -413,4 +416,42 @@ def test_ui_assets_theme_toggle_initials_and_lifecycle_stepper(client):
     step_html = step_resp.get_data(as_text=True)
     assert "Status changed from Open to Resolved" in step_html
     assert 'class="stage-btn is-done"' in step_html
+
+
+def test_vercel_entrypoint_and_tmp_database(monkeypatch, tmp_path):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.delenv("DATABASE_PATH", raising=False)
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+
+    vercel_app = create_app()
+    assert vercel_app.config["DATABASE"] == str(tmp_path / "incident.db")
+
+    v_client = vercel_app.test_client()
+    assert v_client.get("/").status_code == 200
+    assert v_client.get("/static/style.css").status_code == 200
+    assert v_client.get("/static/app.js").status_code == 200
+
+    created = v_client.post(
+        "/api/cases",
+        json={
+            "title": "Vercel serverless smoke check",
+            "description": "Verify SQLite initialization under /tmp on Vercel.",
+            "severity": "Medium",
+        },
+    )
+    assert created.status_code == 201
+    fetched = v_client.get("/api/cases/1")
+    assert fetched.status_code == 200
+    assert fetched.get_json()["title"] == "Vercel serverless smoke check"
+
+    # Verify api/index.py exports a callable Flask WSGI app
+    import api.index as vercel_entry
+
+    vercel_entry = importlib.reload(vercel_entry)
+    assert callable(vercel_entry.app)
+    entry_client = vercel_entry.app.test_client()
+    stats_resp = entry_client.get("/api/stats")
+    assert stats_resp.status_code == 200
+    assert stats_resp.get_json()["total"] == 1
+
 

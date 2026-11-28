@@ -2,9 +2,9 @@
 
 # IncidentOps — Security Incident Response & Case Management System
 
-A local full-stack web application built with **Python Flask**, **SQLite**, **HTML/CSS**, and **Jinja templates** demonstrating a realistic Security Operations Center (SOC) incident lifecycle from initial triage through closure and database persistence across restarts.
+A full-stack web application built with **Python Flask**, **SQLite**, **HTML/CSS**, and **Jinja templates** demonstrating a realistic Security Operations Center (SOC) incident lifecycle from initial triage through closure and database persistence across restarts.
 
-> **Local Prototype Notice:** This application is built for local development and demonstration only. Authentication, role-based access control (RBAC), CSRF protection, and production WSGI/TLS deployment are **not** implemented and are left as future work.
+> **Local Prototype Notice:** This application is built for local development and demonstration only. Authentication, role-based access control (RBAC), CSRF protection, and production database/TLS hardening are **not** implemented and are left as future work.
 
 ## Architecture
 
@@ -12,10 +12,10 @@ A local full-stack web application built with **Python Flask**, **SQLite**, **HT
 Browser ──▶ Flask Routes (HTML & /api JSON) ──▶ Validation & Business Logic ──▶ SQLite ──▶ Rendered Jinja Dashboard
 ```
 
-- **Presentation (`app/templates/`, `app/static/style.css`)**: Jinja2 templates with automatic HTML escaping and a responsive SOC operations interface.
-- **Routing (`app/routes.py`, `app/api.py`)**: Server-rendered HTML routes (`GET`/`POST`) plus optional JSON REST endpoints under `/api/`.
+- **Presentation (`app/templates/`, `public/static/style.css`, `public/static/app.js`)**: Jinja2 templates with automatic HTML escaping, dark/light SOC themes, and progressive enhancements.
+- **Routing (`app/routes.py`, `app/api.py`, `api/index.py`)**: Server-rendered HTML routes (`GET`/`POST`), optional JSON REST endpoints under `/api/`, and a Vercel serverless WSGI entrypoint (`api/index.py`).
 - **Validation & Domain Logic (`app/models.py`)**: Strict server-side input validation, parameterized SQL queries (`?`), filtered queries, and automatic audit logging.
-- **Persistence (`app/db.py`, `app/schema.sql`)**: SQLite database stored on disk (default `instance/incident.db`, configurable via `DATABASE_PATH`) with foreign-key enforcement (`PRAGMA foreign_keys = ON`).
+- **Persistence (`app/db.py`, `app/schema.sql`)**: SQLite database stored on disk (default `instance/incident.db` locally, or `/tmp/incident.db` when running on Vercel; configurable via `DATABASE_PATH`) with foreign-key enforcement (`PRAGMA foreign_keys = ON`).
 
 ## Database Schema
 
@@ -29,7 +29,7 @@ Browser ──▶ Flask Routes (HTML & /api JSON) ──▶ Validation & Busines
 
 ```bash
 uv venv --python 3.13 .venv
-uv pip install --python .venv/bin/python -r requirements.txt
+uv pip install --python .venv/bin/python -r requirements-dev.txt
 .venv/bin/python run.py
 ```
 
@@ -38,13 +38,13 @@ uv pip install --python .venv/bin/python -r requirements.txt
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 python run.py
 ```
 
-Open `http://127.0.0.1:5000` in your browser. Optional environment variables:
+Open `http://127.0.0.1:5000` (or `PORT=5001` if macOS AirPlay Receiver occupies port `5000`). Optional environment variables:
 
-- `DATABASE_PATH`: Path to SQLite file (defaults to `instance/incident.db`).
+- `DATABASE_PATH`: Path to SQLite file (defaults to `instance/incident.db` locally).
 - `HOST`: Bind host (defaults to `127.0.0.1`).
 - `PORT`: Bind port (defaults to `5000`).
 
@@ -53,6 +53,17 @@ Open `http://127.0.0.1:5000` in your browser. Optional environment variables:
 ```bash
 .venv/bin/pytest -v
 ```
+
+## Deploying on Vercel (Python Runtime)
+
+The repository is pre-configured for the Vercel Python serverless runtime:
+
+- **`api/index.py`**: Exposes the Flask WSGI `app` instance (`create_app()`).
+- **`vercel.json`**: Rewrites incoming requests to `/api/index`.
+- **`public/static/`**: Serves CSS and JS directly through Vercel's static CDN while remaining available to Flask's `/static/` route locally.
+- **`requirements.txt` & `.vercelignore`**: Installs only runtime dependencies (`Flask`) and excludes `.venv`, `tests`, and local SQLite files from the serverless bundle.
+
+> **Serverless Persistence Caveat:** When `VERCEL=1` is set and `DATABASE_PATH` is unset, the app stores SQLite at `<tmp>/incident.db` (`/tmp/incident.db` on Vercel) because `/var/task` is read-only. Serverless `/tmp` storage is ephemeral and not shared across isolated instances or deployments; attach an external database (e.g., Postgres/Turso) for durable cloud persistence.
 
 ## Expected Demonstration Walkthrough
 
